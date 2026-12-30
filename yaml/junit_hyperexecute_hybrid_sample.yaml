@@ -41,9 +41,6 @@ macTestRunnerCommand: mvn -Dplatname=mac -Dmaven.repo.local=m2_cache_dir -Dtest=
 retryOnFailure: true
 maxRetries: 1
 
-post:
-  - cat yaml/junit_hyperexecute_hybrid_sample.yaml
-
 mergeArtifacts: true
 uploadArtefacts:
  - name: Final-Report
