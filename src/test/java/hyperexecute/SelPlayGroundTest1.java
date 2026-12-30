@@ -31,7 +31,7 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 @TestMethodOrder(MethodOrderer.MethodName.class)
 public class SelPlayGroundTest1 {
         protected RemoteWebDriver driver = null;
-        public static String status;
+        private String status = "failed";
         String gridURL = "@hub.lambdatest.com/wd/hub";
         String user_name = System.getenv("LT_USERNAME") == null ? "LT_USERNAME" : System.getenv("LT_USERNAME");
         String access_key = System.getenv("LT_ACCESS_KEY") == null ? "LT_ACCESS_KEY" : System.getenv("LT_ACCESS_KEY");
@@ -88,12 +88,17 @@ public class SelPlayGroundTest1 {
                         driver.get("https://www.testmuai.com/selenium-playground/todo-app/");
                         System.out.println("Navigated to ToDo App");
 
-                        new WebDriverWait(driver, Duration.ofSeconds(15)).until(d -> (Boolean) ((JavascriptExecutor) d)
-                                        .executeScript("const b = document.getElementById('addbutton');"
-                                                        + "return document.readyState === 'complete' && !!b"
-                                                        + " && Object.keys(b).some(k => k.startsWith('__reactProps'));"));
-                        // Select first item
-                        driver.findElement(By.name("li1")).click();
+                        // Select first item. The page is server-rendered, so it is visible before it reacts to
+                        // clicks. The counter only changes once the app is ready, so click until it does.
+                        By counter = By.xpath("//p[contains(., 'tasks remaining')]");
+                        new WebDriverWait(driver, Duration.ofSeconds(20))
+                                        .withMessage("ToDo app did not become interactive")
+                                        .until(d -> {
+                                                if (!d.findElement(counter).getText().contains("4 of 5")) {
+                                                        d.findElement(By.name("li1")).click();
+                                                }
+                                                return d.findElement(counter).getText().contains("4 of 5");
+                                        });
                         System.out.println("Selected first item");
 
                         // Select second item

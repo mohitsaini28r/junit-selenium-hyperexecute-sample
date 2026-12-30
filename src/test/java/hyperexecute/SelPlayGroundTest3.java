@@ -1,6 +1,5 @@
 package hyperexecute;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.net.MalformedURLException;
@@ -25,12 +24,14 @@ import org.openqa.selenium.Keys;
 import org.openqa.selenium.MutableCapabilities;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.remote.RemoteWebDriver;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
 
 @Execution(ExecutionMode.CONCURRENT)
 @TestMethodOrder(MethodOrderer.MethodName.class)
 public class SelPlayGroundTest3 {
     protected RemoteWebDriver driver = null;
-    public static String status;
+    private String status = "failed";
     String gridURL = "@hub.lambdatest.com/wd/hub";
     String user_name = System.getenv("LT_USERNAME") == null ? "LT_USERNAME" : System.getenv("LT_USERNAME");
     String access_key = System.getenv("LT_ACCESS_KEY") == null ? "LT_ACCESS_KEY" : System.getenv("LT_ACCESS_KEY");
@@ -76,7 +77,8 @@ public class SelPlayGroundTest3 {
 
     @ParameterizedTest
     @MethodSource("setup_testEnvironment")
-    public void test_BingSearch(String browserName, String version, String platform, String build, String name) {
+    public void test_BingSearch(String browserName, String version, String platform, String build, String name)
+            throws InterruptedException {
         SetUpBrowser(browserName, version, platform, build, name);
 
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
@@ -91,20 +93,19 @@ public class SelPlayGroundTest3 {
             searchBox.sendKeys("LambdaTest");
             Thread.sleep(2000);
             searchBox.sendKeys(Keys.ENTER);
-            Thread.sleep(2000);
             System.out.println("Searched for LambdaTest");
 
             // Verify search results
-            String title = driver.getTitle();
-            System.out.println("Page title: " + title);
-            assertNotNull(title, "Page title should not be null");
+            new WebDriverWait(driver, Duration.ofSeconds(15)).until(ExpectedConditions.titleContains("LambdaTest"));
+            System.out.println("Page title: " + driver.getTitle());
 
             System.out.println("Bing Search test completed successfully");
 
             status = "passed";
-        } catch (Exception e) {
+        } catch (Exception | AssertionError e) {
             status = "failed";
             System.out.println("Test failed: " + e.getMessage());
+            throw e;
         }
     }
 

@@ -1,5 +1,6 @@
 package hyperexecute;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.net.MalformedURLException;
@@ -21,6 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.MutableCapabilities;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.remote.RemoteWebDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -31,7 +33,7 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 @TestMethodOrder(MethodOrderer.MethodName.class)
 public class SelPlayGroundTest2 {
     protected RemoteWebDriver driver = null;
-    public static String status;
+    private String status = "failed";
     String gridURL = "@hub.lambdatest.com/wd/hub";
     String user_name = System.getenv("LT_USERNAME") == null ? "LT_USERNAME" : System.getenv("LT_USERNAME");
     String access_key = System.getenv("LT_ACCESS_KEY") == null ? "LT_ACCESS_KEY" : System.getenv("LT_ACCESS_KEY");
@@ -77,7 +79,8 @@ public class SelPlayGroundTest2 {
 
     @ParameterizedTest
     @MethodSource("setup_testEnvironment")
-    public void test_InputFormSubmit(String browserName, String version, String platform, String build, String name) {
+    public void test_InputFormSubmit(String browserName, String version, String platform, String build, String name)
+            throws InterruptedException {
         SetUpBrowser(browserName, version, platform, build, name);
 
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
@@ -93,66 +96,77 @@ public class SelPlayGroundTest2 {
             Thread.sleep(2000);
             System.out.println("Clicked on Input Form Submit link");
 
-            // Fill in the form
-            WebElement name_field = driver.findElement(By.xpath("//input[@id='name']"));
-            name_field.sendKeys("Testing");
-
-            WebElement email_address = driver.findElement(By.id("inputEmail4"));
-            email_address.sendKeys("testing@testing.com");
-
-            WebElement password = driver.findElement(By.xpath("//input[@name='password']"));
-            password.sendKeys("password");
-
-            WebElement company = driver.findElement(By.cssSelector("#company"));
-            company.sendKeys("LambdaTest");
-
-            WebElement website = driver.findElement(By.cssSelector("#websitename"));
-            website.sendKeys("https://www.lambdatest.com");
-
-            WebElement countryDropDown = driver.findElement(By.xpath("//select[@name='country']"));
-            Select selectElement = new Select(countryDropDown);
-            selectElement.selectByIndex(6);
-
-            WebElement city = driver.findElement(By.xpath("//input[@id='inputCity']"));
-            city.sendKeys("San Jose");
-
-            WebElement address1 = driver.findElement(By.cssSelector("[placeholder='Address 1']"));
-            address1.sendKeys("Googleplex, 1600 Amphitheatre Pkwy");
-
-            WebElement address2 = driver.findElement(By.cssSelector("[placeholder='Address 2']"));
-            address2.sendKeys(" Mountain View, CA 94043");
-
-            WebElement state = driver.findElement(By.cssSelector("#inputState"));
-            state.sendKeys("California");
-
-            WebElement zipcode = driver.findElement(By.cssSelector("#inputZip"));
-            zipcode.sendKeys("94088");
-
-            System.out.println("Filled in all form fields");
-
-            // Click submit button
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-            WebElement submitBtn = wait.until(ExpectedConditions.elementToBeClickable(
-                    By.cssSelector("#seleniumform > div.text-right.mt-20 > button")));
-            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", submitBtn);
-            Thread.sleep(2000);
-            System.out.println("Clicked submit button");
-
-            // Verify form submission was successful
-            Boolean formSubmitted = driver.getPageSource().contains(
-                    "Thanks for contacting us, we will get back to you shortly");
-
-            if (formSubmitted) {
-                System.out.println("Input Form Demo successful");
-            } else {
-                System.out.println("Input Form Demo completed");
+            // The page is server-rendered: submitting before it is ready reloads it and clears the
+            // form instead of showing the success message, so fill and submit again if that happens.
+            By successMessage = By.cssSelector(".success-msg");
+            for (int attempt = 1; attempt <= 3 && !isVisible(successMessage); attempt++) {
+                fillAndSubmitForm();
+                System.out.println("Submitted the form, attempt " + attempt);
             }
 
+            // The message is always in the page source, so check that it is actually displayed
+            assertTrue(driver.findElement(successMessage).isDisplayed(), "Success message should be visible");
+            System.out.println("Input Form Demo successful");
+
             status = "passed";
-        } catch (Exception e) {
+        } catch (Exception | AssertionError e) {
             status = "failed";
             System.out.println("Test failed: " + e.getMessage());
+            throw e;
         }
+    }
+
+    private void fillAndSubmitForm() {
+        WebElement name_field = driver.findElement(By.xpath("//input[@id='name']"));
+        name_field.sendKeys("Testing");
+
+        WebElement email_address = driver.findElement(By.id("inputEmail4"));
+        email_address.sendKeys("testing@testing.com");
+
+        WebElement password = driver.findElement(By.xpath("//input[@name='password']"));
+        password.sendKeys("password");
+
+        WebElement company = driver.findElement(By.cssSelector("#company"));
+        company.sendKeys("LambdaTest");
+
+        WebElement website = driver.findElement(By.cssSelector("#websitename"));
+        website.sendKeys("https://www.lambdatest.com");
+
+        WebElement countryDropDown = driver.findElement(By.xpath("//select[@name='country']"));
+        Select selectElement = new Select(countryDropDown);
+        selectElement.selectByIndex(6);
+
+        WebElement city = driver.findElement(By.xpath("//input[@id='inputCity']"));
+        city.sendKeys("San Jose");
+
+        WebElement address1 = driver.findElement(By.cssSelector("[placeholder='Address 1']"));
+        address1.sendKeys("Googleplex, 1600 Amphitheatre Pkwy");
+
+        WebElement address2 = driver.findElement(By.cssSelector("[placeholder='Address 2']"));
+        address2.sendKeys(" Mountain View, CA 94043");
+
+        WebElement state = driver.findElement(By.cssSelector("#inputState"));
+        state.sendKeys("California");
+
+        WebElement zipcode = driver.findElement(By.cssSelector("#inputZip"));
+        zipcode.sendKeys("94088");
+
+        // Click submit button
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement submitBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("#seleniumform > div.text-right.mt-20 > button")));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", submitBtn);
+
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(5))
+                    .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".success-msg")));
+        } catch (TimeoutException e) {
+            System.out.println("Success message not shown yet");
+        }
+    }
+
+    private boolean isVisible(By locator) {
+        return driver.findElements(locator).stream().anyMatch(WebElement::isDisplayed);
     }
 
     @AfterEach
